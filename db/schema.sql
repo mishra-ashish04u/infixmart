@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS `Users` (
   `verify_email`         TINYINT(1)     NOT NULL DEFAULT 0,
   `last_login_date`      DATETIME           NULL,
   `status`               VARCHAR(20)    NOT NULL DEFAULT 'active',
-  `otp`                  VARCHAR(10)        NULL,
+  `otp`                  VARCHAR(255)       NULL, -- bcrypt hash, not the plain code
   `otp_expires`          DATETIME           NULL,
   `google_id`            VARCHAR(100)       NULL,
   `role`                 VARCHAR(20)    NOT NULL DEFAULT 'user',
@@ -72,6 +72,7 @@ CREATE TABLE IF NOT EXISTS `Products` (
   `viewCount`       INT            NOT NULL DEFAULT 0,
   `purchaseCount`   INT            NOT NULL DEFAULT 0,
   `reorderThreshold` INT           NOT NULL DEFAULT 5,
+  `priceTiers`      JSON               NULL,
   `createdAt`       DATETIME       NOT NULL,
   `updatedAt`       DATETIME       NOT NULL,
   PRIMARY KEY (`id`),
@@ -140,6 +141,8 @@ CREATE TABLE IF NOT EXISTS `Orders` (
   `cancelledAt`     DATETIME          NULL,
   `cancelReason`    VARCHAR(500)      NULL,
   `cancelledBy`     VARCHAR(20)       NULL,
+  `deliveredAt`     DATETIME          NULL,
+  `reviewReminderSentAt` DATETIME     NULL,
   `createdAt`       DATETIME      NOT NULL,
   `updatedAt`       DATETIME      NOT NULL,
   PRIMARY KEY (`id`),
@@ -154,10 +157,13 @@ CREATE TABLE IF NOT EXISTS `OrderItems` (
   `id`        INT           NOT NULL AUTO_INCREMENT,
   `orderId`   INT           NOT NULL,
   `productId` INT           NOT NULL,
+  `variantId` INT               NULL,
   `name`      VARCHAR(255)  NOT NULL,
   `image`     VARCHAR(500)      NULL,
   `price`     DECIMAL(10,2) NOT NULL DEFAULT 0.00,
   `qty`       INT           NOT NULL DEFAULT 1,
+  `variantName` VARCHAR(255)    NULL,
+  `variantSku`  VARCHAR(100)    NULL,
   `createdAt` DATETIME      NOT NULL,
   `updatedAt` DATETIME      NOT NULL,
   PRIMARY KEY (`id`),
@@ -231,13 +237,14 @@ CREATE TABLE IF NOT EXISTS `Addresses` (
 CREATE TABLE IF NOT EXISTS `CartProducts` (
   `id`          INT      NOT NULL AUTO_INCREMENT,
   `productId`   INT      NOT NULL,
+  `variantId`   INT          NULL,
   `quantity`    INT      NOT NULL DEFAULT 1,
   `userId`      INT      NOT NULL,
   `createdAt`   DATETIME NOT NULL,
   `updatedAt`   DATETIME NOT NULL,
   PRIMARY KEY (`id`),
   KEY `idx_cart_userId` (`userId`),
-  UNIQUE KEY `uq_cart_user_product` (`userId`, `productId`)
+  UNIQUE KEY `uq_cart_user_product_variant` (`userId`, `productId`, `variantId`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ── MyLists (Wishlist) ───────────────────────────────────────
@@ -252,6 +259,7 @@ CREATE TABLE IF NOT EXISTS `MyLists` (
   `oldPrice`     DECIMAL(10,2)     NULL,
   `discount`     INT               NULL,
   `brand`        VARCHAR(100)      NULL,
+  `backInStockNotifiedAt` DATETIME NULL,
   `createdAt`    DATETIME      NOT NULL,
   `updatedAt`    DATETIME      NOT NULL,
   PRIMARY KEY (`id`),
@@ -328,16 +336,19 @@ CREATE TABLE IF NOT EXISTS `HomeSlides` (
 -- ── HomePageContents ─────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS `HomePageContents` (
   `id`         INT          NOT NULL AUTO_INCREMENT,
-  `section`    VARCHAR(50)  NOT NULL,
-  `key`        VARCHAR(50)  NOT NULL,
+  `section`    VARCHAR(64)  NOT NULL,
+  `key`        VARCHAR(64)  NOT NULL,
   `title`      VARCHAR(255)     NULL,
   `subtitle`   VARCHAR(255)     NULL,
   `image`      VARCHAR(500)     NULL,
   `link`       VARCHAR(500)     NULL,
-  `badge`      VARCHAR(100)     NULL,
+  `badge`      VARCHAR(255)     NULL,
   `badgeColor` VARCHAR(30)      NULL,
-  `bgColor`    VARCHAR(30)      NULL,
+  `bgColor`    VARCHAR(60)      NULL,
   `textColor`  VARCHAR(30)      NULL,
+  `isActive`   TINYINT(1)   NOT NULL DEFAULT 1,
+  `order`      INT          NOT NULL DEFAULT 0,
+  `meta`       TEXT             NULL,
   `createdAt`  DATETIME     NOT NULL,
   `updatedAt`  DATETIME     NOT NULL,
   PRIMARY KEY (`id`),
@@ -436,8 +447,10 @@ CREATE TABLE IF NOT EXISTS `AbandonedCartReminders` (
   `status`              ENUM('active','recovered','dismissed') NOT NULL DEFAULT 'active',
   `lastEmailSentAt`     DATETIME          NULL,
   `lastWhatsappSentAt`  DATETIME          NULL,
+  `lastSmsSentAt`       DATETIME          NULL,
   `emailCount`          INT           NOT NULL DEFAULT 0,
   `whatsappCount`       INT           NOT NULL DEFAULT 0,
+  `smsCount`            INT           NOT NULL DEFAULT 0,
   `detectedAt`          DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updatedAt`           DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
@@ -449,11 +462,15 @@ CREATE TABLE IF NOT EXISTS `AdminAuditLog` (
   `id`         INT          NOT NULL AUTO_INCREMENT,
   `adminId`    INT              NULL,
   `action`     VARCHAR(100) NOT NULL,
-  `entity`     VARCHAR(50)      NULL,
-  `entityId`   INT              NULL,
+  `entity`     VARCHAR(64)      NULL,
+  `entityId`   VARCHAR(128)     NULL,
   `detail`     TEXT             NULL,
+  `ip`         VARCHAR(64)      NULL,
   `createdAt`  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `idx_adminId` (`adminId`),
+  KEY `idx_entity`  (`entity`, `entityId`),
+  KEY `idx_created` (`createdAt`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ── ProductQA (auto-created by app) ──────────────────────────
@@ -463,6 +480,7 @@ CREATE TABLE IF NOT EXISTS `ProductQA` (
   `userId`     INT          NULL,
   `question`   TEXT     NOT NULL,
   `answer`     TEXT         NULL,
+  `answeredBy` INT          NULL,
   `answeredAt` DATETIME     NULL,
   `createdAt`  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
@@ -477,7 +495,8 @@ CREATE TABLE IF NOT EXISTS `PushSubscriptions` (
   `p256dh`       TEXT             NULL,
   `auth`         TEXT             NULL,
   `createdAt`    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_endpoint` (`endpoint`(512))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ── WalletTopups (auto-created by app) ───────────────────────
@@ -487,9 +506,11 @@ CREATE TABLE IF NOT EXISTS `WalletTopups` (
   `razorpayOrderId`   VARCHAR(100)  NOT NULL,
   `razorpayPaymentId` VARCHAR(100)      NULL,
   `amount`            DECIMAL(10,2) NOT NULL,
+  `idempotencyKey`    VARCHAR(100)      NULL,
   `status`            ENUM('pending','paid','failed') NOT NULL DEFAULT 'pending',
   `createdAt`         DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_wallet_topups_idempotencyKey` (`idempotencyKey`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ── NewsletterSubscribers (auto-created by app) ──────────────
