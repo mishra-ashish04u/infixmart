@@ -21,9 +21,6 @@ declare global {
 function readConsent(): ConsentState {
   if (typeof window === "undefined") return "denied";
   try {
-    if (window.localStorage.getItem("infix_is_child_user") === "true") {
-      return "denied";
-    }
     const granular = window.localStorage.getItem("infix_cookie_consent_analytics");
     if (granular) return granular as ConsentState;
     return (window.localStorage.getItem(CONSENT_KEY) as ConsentState) || "denied";
@@ -33,26 +30,14 @@ function readConsent(): ConsentState {
 }
 
 function isConsentGranted(): boolean {
-  if (typeof window !== "undefined") {
-    try {
-      if (window.localStorage.getItem("infix_is_child_user") === "true") {
-        return false;
-      }
-    } catch {}
-  }
   return readConsent() === "granted";
 }
 
 function setGranularConsent(consents: { analytics: boolean; marketing: boolean }): void {
   if (typeof window === "undefined") return;
 
-  let isChild = false;
-  try {
-    isChild = window.localStorage.getItem("infix_is_child_user") === "true";
-  } catch {}
-
-  const analyticsValue: ConsentState = (consents.analytics && !isChild) ? "granted" : "denied";
-  const marketingValue: ConsentState = (consents.marketing && !isChild) ? "granted" : "denied";
+  const analyticsValue: ConsentState = consents.analytics ? "granted" : "denied";
+  const marketingValue: ConsentState = consents.marketing ? "granted" : "denied";
   try {
     window.localStorage.setItem("infix_cookie_consent_analytics", analyticsValue);
     window.localStorage.setItem("infix_cookie_consent_marketing", marketingValue);

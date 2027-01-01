@@ -26,8 +26,6 @@ export const registerSchema = z.object({
   email: emailSchema,
   password: passwordSchema,
   referralCode: z.string().optional(),
-  childAccountId: z.string().nullable().optional(),
-  dob: z.string().nullable().optional(),
 });
 
 export const forgotPasswordSchema = z.object({

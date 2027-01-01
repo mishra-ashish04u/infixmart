@@ -146,7 +146,7 @@ const Login = () => {
               {[
                 { icon: "🏷️", title: "Factory-Direct Pricing", desc: "Bulk products starting from ₹29" },
                 { icon: "🚚", title: "Free Shipping Above ₹999", desc: "Delivered straight to your shop doorstep" },
-                { icon: "🛡️", title: "DPDPA 2023 Compliant", desc: "Your data is strictly processed with consent" },
+                { icon: "🛡️", title: "Secure Checkout", desc: "Payments are processed safely through Razorpay" },
               ].map((f, i) => (
                 <div key={i} className="flex gap-3.5 items-start">
                   <span className="w-8 h-8 rounded-xl bg-white/10 flex items-center justify-center text-[16px] backdrop-blur-sm flex-shrink-0">
@@ -213,7 +213,7 @@ const Login = () => {
                 >
                   <button
                     type="button"
-                    className="absolute right-3.5 top-[37px] text-gray-400 hover:text-gray-600 transition-colors"
+                    className="absolute right-3 w-8 h-8 flex items-center justify-center text-gray-400 hover:text-gray-600 transition-colors"
                     onClick={() => setIsShowPassword(!isShowPassword)}
                     aria-label={isShowPassword ? "Hide password" : "Show password"}
                   >
@@ -248,9 +248,9 @@ const Login = () => {
 
               {/* Divider */}
               <div className="flex items-center gap-3 my-4">
-                <span className="flex-1 h-px bg-gray-150" />
+                <span className="flex-1 h-px bg-gray-200" />
                 <span className="text-[11px] font-[700] text-gray-400 uppercase tracking-wider">or</span>
-                <span className="flex-1 h-px bg-gray-150" />
+                <span className="flex-1 h-px bg-gray-200" />
               </div>
 
               {/* Google */}

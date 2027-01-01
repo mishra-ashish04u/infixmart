@@ -157,7 +157,6 @@ export default function RootLayout({ children }) {
               window.gtag = gtag;
               // Re-apply persisted choice early so GA4 starts with the right state.
               try {
-                var isChild = window.localStorage.getItem('infix_is_child_user') === 'true';
                 var storedAnalytics = window.localStorage.getItem('infix_cookie_consent_analytics');
                 var storedMarketing = window.localStorage.getItem('infix_cookie_consent_marketing');
                 if (storedAnalytics == null && storedMarketing == null) {
@@ -165,8 +164,8 @@ export default function RootLayout({ children }) {
                   storedAnalytics = legacy;
                   storedMarketing = legacy;
                 }
-                var analyticsState = (storedAnalytics === 'granted' && !isChild) ? 'granted' : 'denied';
-                var marketingState = (storedMarketing === 'granted' && !isChild) ? 'granted' : 'denied';
+                var analyticsState = storedAnalytics === 'granted' ? 'granted' : 'denied';
+                var marketingState = storedMarketing === 'granted' ? 'granted' : 'denied';
                 gtag('consent', 'default', {
                   analytics_storage: analyticsState,
                   ad_storage: marketingState,
@@ -206,25 +205,17 @@ export default function RootLayout({ children }) {
           `}} />
         )}
 
-        {/* ── DPDPA Shield Compliance Widget ── */}
-        <Script
-          src="https://api.dpdpashield.in/sdk/dpdpashield-sdk.js"
-          strategy="afterInteractive"
-        />
-
         <TopProgressBar />
 
         {/* #page-wrapper clips horizontal overflow WITHOUT breaking position:sticky */}
         <div id="page-wrapper">
-          <LegacyProviders>
-            {children}
-            <CookieConsent />
-          </LegacyProviders>
+          <LegacyProviders>{children}</LegacyProviders>
         </div>
 
         <Suspense fallback={null}>
           <AnalyticsPageViews />
         </Suspense>
+        <CookieConsent />
       </body>
     </html>
   );

@@ -23,6 +23,10 @@ out/
 /uploads/*
 !/uploads/.gitkeep
 
+# ── Local tool settings / build caches ────────────────────────────────────────
+.claude/settings.local.json
+*.tsbuildinfo
+
 # ── Logs ──────────────────────────────────────────────────────────────────────
 logs/
 *.log

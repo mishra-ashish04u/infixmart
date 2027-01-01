@@ -93,8 +93,6 @@ interface RegisterPayload {
   email?: string;
   password?: string;
   referralCode?: string;
-  childAccountId?: string | null;
-  dob?: string | null;
 }
 
 export async function registerUser(payload: RegisterPayload | unknown) {
@@ -103,8 +101,6 @@ export async function registerUser(payload: RegisterPayload | unknown) {
     email,
     password,
     referralCode: refCode,
-    childAccountId,
-    dob,
   } = validate(registerSchema, payload) as RegisterPayload;
 
   const existingUser = await findUserByEmail(email!);
@@ -130,8 +126,6 @@ export async function registerUser(payload: RegisterPayload | unknown) {
     otp_expires: new Date(Date.now() + 10 * 60 * 1000),
     referralCode,
     referredBy,
-    childAccountId,
-    dob,
   });
 
   if (referredBy && newUser?.id) {

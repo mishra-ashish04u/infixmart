@@ -112,7 +112,7 @@ async function getOwnReferralLogs(userId: Id) {
 
 /**
  * Build a JSON snapshot of every piece of personal data we hold for the
- * given user. Mirrors what GDPR Art. 15 / DPDP Act expects.
+ * given user. Mirrors what GDPR Art. 15 expects.
  */
 export async function exportUserData(userId: Id) {
   const user = await findUserById(userId);

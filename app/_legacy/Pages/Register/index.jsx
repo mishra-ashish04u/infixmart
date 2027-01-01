@@ -7,14 +7,13 @@ import { useRouter } from "next/navigation";
 import { FaRegEye, FaRegEyeSlash } from "react-icons/fa6";
 import { FcGoogle } from "react-icons/fc";
 import { MdOutlineShoppingBag } from "react-icons/md";
-import { FiUser, FiMail, FiLock, FiArrowRight, FiGift, FiCalendar } from "react-icons/fi";
+import { FiUser, FiMail, FiLock, FiArrowRight, FiGift } from "react-icons/fi";
 import { useGoogleLogin } from "@react-oauth/google";
 import { postData } from "../../utils/api";
 import { MyContext } from "../../LegacyProviders";
 import { useForm, required, emailFormat, minLength } from "../../hooks/useForm";
 import SEO from "../../components/SEO";
 import Spinner from "../../components/ui/Spinner";
-import Modal from "../../components/ui/Modal";
 
 /* ── Input field ─────────────────────────────────────────────────────────── */
 function Field({ label, icon: Icon, error, helperText, className = "", children, ...props }) {
@@ -85,16 +84,6 @@ const Register = () => {
   const [isShowPassword, setIsShowPassword] = useState(false);
   const [isShowConfirmPassword, setIsShowConfirmPassword] = useState(false);
 
-  // Parental Consent States
-  const [showParentalModal, setShowParentalModal] = useState(false);
-  const [guardianEmail, setGuardianEmail] = useState("");
-  const [parentOtp, setParentOtp] = useState("");
-  const [otpSent, setOtpSent] = useState(false);
-  const [consentId, setConsentId] = useState("");
-  const [sessionId, setSessionId] = useState("");
-  const [parentalLoading, setParentalLoading] = useState(false);
-  const [modalError, setModalError] = useState("");
-
   const context = useContext(MyContext);
   const router = useRouter();
 
@@ -104,7 +93,7 @@ const Register = () => {
   }, [searchParams]);
 
   const { values: formFields, errors, handleChange, handleBlur, validate, hasErrors } = useForm(
-    { name: "", email: "", password: "", confirmPassword: "", dob: "" },
+    { name: "", email: "", password: "", confirmPassword: "" },
     {
       name:            [required("Name is required"), minLength(2, "Name must be at least 2 characters")],
       email:           [required("Email is required"), emailFormat()],
@@ -113,15 +102,19 @@ const Register = () => {
         required("Please confirm your password"),
         (value) => value !== formFields.password ? "Passwords do not match" : "",
       ],
-      dob:             [required("Date of birth is required")],
     }
   );
 
-  const registerAccount = async (childAccountId = null) => {
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (formFields.password !== formFields.confirmPassword) {
+      context.openAlertBox("error", "Passwords do not match");
+      return;
+    }
+    if (!validate()) return;
+    setIsLoading(true);
     const { confirmPassword, ...payload } = formFields;
     if (refCode) payload.referralCode = refCode;
-    if (childAccountId) payload.childAccountId = childAccountId;
-
     postData("/api/user/register", payload).then((res) => {
       setIsLoading(false);
       if (res?.error !== true) {
@@ -131,152 +124,6 @@ const Register = () => {
         context.openAlertBox("error", res?.message);
       }
     });
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (formFields.password !== formFields.confirmPassword) {
-      context.openAlertBox("error", "Passwords do not match");
-      return;
-    }
-    if (!validate()) return;
-    setIsLoading(true);
-
-    try {
-      // 1. Verify Age via DPDPA Shield Age Gate API
-      const randomSessionId = (typeof window.crypto.randomUUID === "function")
-        ? window.crypto.randomUUID()
-        : Math.random().toString(36).substring(2) + Date.now().toString(36);
-
-      const apiKey = process.env.NEXT_PUBLIC_DPDPA_API_KEY || "dpdpa_live_28a9865b72750ec6b30219365a70cdf32db4d700553ef911";
-
-      const response = await fetch("https://api.dpdpashield.in/api/v1/children/age-gate/verify", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-API-Key": apiKey
-        },
-        body: JSON.stringify({
-          sessionId: randomSessionId,
-          dob: formFields.dob
-        })
-      });
-
-      if (!response.ok) {
-        throw new Error("Age gate check failed");
-      }
-
-      const ageGateResult = await response.json();
-
-      if (ageGateResult.requiresParentalConsent) {
-        setIsLoading(false);
-        setSessionId(randomSessionId);
-        setShowParentalModal(true);
-        setOtpSent(false);
-        setModalError("");
-        return;
-      }
-
-      // No parental consent needed (18+), proceed with standard registration
-      await registerAccount(null);
-
-    } catch (err) {
-      setIsLoading(false);
-      context.openAlertBox("error", "Age gate verification failed. Please try again.");
-    }
-  };
-
-  const handleInitiateParentalConsent = async () => {
-    if (!guardianEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guardianEmail)) {
-      setModalError("Please enter a valid guardian email address.");
-      return;
-    }
-    setParentalLoading(true);
-    setModalError("");
-
-    try {
-      // Compute SHA-256 hash of child email
-      const childEmail = formFields.email.trim().toLowerCase();
-      const msgBuffer = new TextEncoder().encode(childEmail);
-      const hashBuffer = await crypto.subtle.digest("SHA-256", msgBuffer);
-      const dataPrincipalHash = Array.from(new Uint8Array(hashBuffer))
-        .map((b) => b.toString(16).padStart(2, "0"))
-        .join("");
-
-      const apiKey = process.env.NEXT_PUBLIC_DPDPA_API_KEY || "dpdpa_live_28a9865b72750ec6b30219365a70cdf32db4d700553ef911";
-
-      const res = await fetch("https://api.dpdpashield.in/api/v1/children/parental-consent/initiate", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-API-Key": apiKey
-        },
-        body: JSON.stringify({
-          sessionId,
-          guardianEmail,
-          dataPrincipalHash,
-          dob: formFields.dob
-        })
-      });
-
-      if (!res.ok) {
-        throw new Error("Verification code trigger failed");
-      }
-
-      const data = await res.json();
-      if (data.consentId) {
-        setConsentId(data.consentId);
-        setOtpSent(true);
-      } else {
-        throw new Error("Missing consentId from response");
-      }
-    } catch (err) {
-      setModalError("Failed to send verification code. Please try again.");
-    } finally {
-      setParentalLoading(false);
-    }
-  };
-
-  const handleVerifyParentalConsent = async () => {
-    if (!parentOtp || parentOtp.length < 4) {
-      setModalError("Please enter a valid verification code.");
-      return;
-    }
-    setParentalLoading(true);
-    setModalError("");
-
-    try {
-      const apiKey = process.env.NEXT_PUBLIC_DPDPA_API_KEY || "dpdpa_live_28a9865b72750ec6b30219365a70cdf32db4d700553ef911";
-
-      const res = await fetch("https://api.dpdpashield.in/api/v1/children/parental-consent/verify", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-API-Key": apiKey
-        },
-        body: JSON.stringify({
-          consentId,
-          otp: parentOtp
-        })
-      });
-
-      if (!res.ok) {
-        throw new Error("Invalid parental verification code");
-      }
-
-      const data = await res.json();
-      if (data.childAccountId) {
-        setShowParentalModal(false);
-        setIsLoading(true);
-        await registerAccount(data.childAccountId);
-      } else {
-        throw new Error("Missing childAccountId");
-      }
-    } catch (err) {
-      setModalError("Invalid verification code. Please check and try again.");
-    } finally {
-      setParentalLoading(false);
-    }
   };
 
   const loginWithGoogle = useGoogleLogin({
@@ -332,7 +179,7 @@ const Register = () => {
             <div className="flex flex-col gap-5">
               {[
                 { icon: "🎁", title: "Referral & Member Rewards", desc: "Get ₹50 instantly on signup with code" },
-                { icon: "🛡️", title: "Safe & Compliant Processing", desc: "Your personal data is protected under DPDPA Section 9" },
+                { icon: "🛡️", title: "Secure Account", desc: "Every account is protected with email verification" },
                 { icon: "⚡", title: "Instant Verification", desc: "Verify quickly and start shopping immediately" },
               ].map((f, i) => (
                 <div key={i} className="flex gap-3.5 items-start">
@@ -408,21 +255,6 @@ const Register = () => {
                 helperText={errors.email}
               />
 
-              {/* Date of Birth */}
-              <Field
-                label="Date of birth"
-                icon={FiCalendar}
-                type="date"
-                id="dob"
-                name="dob"
-                value={formFields.dob}
-                disabled={isLoading}
-                onChange={handleChange}
-                onBlur={handleBlur}
-                error={!!errors.dob}
-                helperText={errors.dob || "Required under DPDPA 2023 for age gating"}
-              />
-
               {/* Password */}
               <div className="relative">
                 <Field
@@ -441,7 +273,7 @@ const Register = () => {
                 >
                   <button
                     type="button"
-                    className="absolute right-3.5 top-[37px] text-gray-400 hover:text-gray-600 transition-colors"
+                    className="absolute right-3 w-8 h-8 flex items-center justify-center text-gray-400 hover:text-gray-600 transition-colors"
                     onClick={() => setIsShowPassword(!isShowPassword)}
                     aria-label={isShowPassword ? "Hide password" : "Show password"}
                   >
@@ -477,7 +309,7 @@ const Register = () => {
                 >
                   <button
                     type="button"
-                    className="absolute right-3.5 top-[37px] text-gray-400 hover:text-gray-600 transition-colors"
+                    className="absolute right-3 w-8 h-8 flex items-center justify-center text-gray-400 hover:text-gray-600 transition-colors"
                     onClick={() => setIsShowConfirmPassword(!isShowConfirmPassword)}
                     aria-label={isShowConfirmPassword ? "Hide confirm password" : "Show confirm password"}
                   >
@@ -501,9 +333,9 @@ const Register = () => {
 
               {/* Divider */}
               <div className="flex items-center gap-3 my-3">
-                <span className="flex-1 h-px bg-gray-150" />
+                <span className="flex-1 h-px bg-gray-200" />
                 <span className="text-[11px] font-[750] text-gray-400 uppercase tracking-wider">or</span>
-                <span className="flex-1 h-px bg-gray-150" />
+                <span className="flex-1 h-px bg-gray-200" />
               </div>
 
               {/* Google */}
@@ -533,109 +365,6 @@ const Register = () => {
         </div>
 
       </div>
-
-      {/* Parental Consent Modal */}
-      {showParentalModal && (
-        <Modal
-          open={showParentalModal}
-          onClose={() => {
-            if (!parentalLoading) setShowParentalModal(false);
-          }}
-          maxWidth="md"
-          ariaLabel="Parental Consent Required"
-        >
-          <div className="p-6 sm:p-8">
-            <h2 className="text-[20px] font-[800] text-gray-800 mb-2">Parental Consent Required</h2>
-            <p className="text-[13px] text-gray-600 leading-relaxed mb-6 font-[500]">
-              Under DPDPA 2023, because you are under 18 years of age, we require verifiable parental or guardian consent to create your account and process your registration.
-            </p>
-
-            {modalError && (
-              <div className="mb-4 p-3 bg-red-50 border border-red-200 text-red-700 rounded-xl text-[12.5px] font-[600]">
-                {modalError}
-              </div>
-            )}
-
-            {!otpSent ? (
-              <div>
-                <label className="block text-[11px] font-[700] text-gray-600 mb-1.5 uppercase tracking-wide">
-                  Parent/Guardian Email Address
-                </label>
-                <div className="relative flex items-center border border-gray-200 bg-white rounded-xl focus-within:border-[#1565C0] focus-within:ring-2 focus-within:ring-[#1565C0]/10 mb-5">
-                  <span className="pl-3.5 flex-shrink-0">
-                    <FiMail className="text-[16px] text-gray-400" />
-                  </span>
-                  <input
-                    type="email"
-                    placeholder="guardian@example.com"
-                    value={guardianEmail}
-                    onChange={(e) => setGuardianEmail(e.target.value)}
-                    disabled={parentalLoading}
-                    className="flex-1 h-[46px] px-3 text-[14px] bg-transparent outline-none pr-10"
-                  />
-                </div>
-
-                <button
-                  type="button"
-                  onClick={handleInitiateParentalConsent}
-                  disabled={parentalLoading}
-                  className="w-full h-[46px] bg-[#1565C0] hover:bg-[#0D47A1] text-white font-[700] text-[14px] rounded-xl flex items-center justify-center gap-2 transition-all disabled:opacity-60 active:scale-[0.98]"
-                >
-                  {parentalLoading ? (
-                    <Spinner size={18} className="text-white" />
-                  ) : (
-                    "Send Verification Code"
-                  )}
-                </button>
-              </div>
-            ) : (
-              <div>
-                <div className="bg-blue-50 border border-blue-200 text-blue-800 rounded-xl p-3.5 mb-5 text-[12.5px] font-[500] leading-relaxed">
-                  We have sent a verification code to <strong>{guardianEmail}</strong>. Please enter the code below to complete your registration.
-                </div>
-
-                <label className="block text-[11px] font-[700] text-gray-600 mb-1.5 uppercase tracking-wide">
-                  Verification Code (OTP)
-                </label>
-                <div className="relative flex items-center border border-gray-200 bg-white rounded-xl focus-within:border-[#1565C0] focus-within:ring-2 focus-within:ring-[#1565C0]/10 mb-5">
-                  <input
-                    type="text"
-                    maxLength={6}
-                    placeholder="Enter 6-digit code"
-                    value={parentOtp}
-                    onChange={(e) => setParentOtp(e.target.value)}
-                    disabled={parentalLoading}
-                    className="flex-1 h-[46px] px-4 text-[14px] tracking-widest text-center font-[700] bg-transparent outline-none"
-                  />
-                </div>
-
-                <div className="flex gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setOtpSent(false)}
-                    disabled={parentalLoading}
-                    className="flex-1 h-[46px] border-2 border-gray-200 hover:bg-gray-50 text-gray-700 font-[700] text-[14px] rounded-xl transition-all disabled:opacity-60"
-                  >
-                    Back
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleVerifyParentalConsent}
-                    disabled={parentalLoading}
-                    className="flex-1 h-[46px] bg-[#1565C0] hover:bg-[#0D47A1] text-white font-[700] text-[14px] rounded-xl flex items-center justify-center gap-2 transition-all disabled:opacity-60 active:scale-[0.98]"
-                  >
-                    {parentalLoading ? (
-                      <Spinner size={18} className="text-white" />
-                    ) : (
-                      "Verify & Create Account"
-                    )}
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        </Modal>
-      )}
     </section>
   );
 };
