@@ -139,6 +139,9 @@ nav ul button:hover{
 }
 
 /* ── Swiper global ── */
+:root{
+    --swiper-navigation-sides-offset: 10px;
+}
 .sliderHome{
     overflow: inherit !important;
 }
@@ -155,8 +158,9 @@ nav ul button:hover{
     box-shadow: 0 1px 3px #0000001f,
                 0 1px 2px #0000003d !important;
 }
-.swiper-button-prev:after,.swiper-button-next:after{
-    font-size: 22px !important;
+.swiper-button-prev .swiper-navigation-icon,.swiper-button-next .swiper-navigation-icon{
+    width: auto;
+    height: 22px;
     color: #000;
 }
 
@@ -175,8 +179,8 @@ nav ul button:hover{
     height: 30px;
     min-width: 30px;
 }
-.homeCatSlider .swiper-button-prev:after,.homeCatSlider .swiper-button-next:after{
-    font-size: 16px !important;
+.homeCatSlider .swiper-button-prev .swiper-navigation-icon,.homeCatSlider .swiper-button-next .swiper-navigation-icon{
+    height: 16px;
 }
 .homeCatSlider .swiper-button-prev{
     left: -10 !important;
@@ -187,7 +191,7 @@ nav ul button:hover{
 .homeCatSlider .swiper-button-prev:hover,.homeCatSlider .swiper-button-next:hover{
     background: #1565C0 !important;
 }
-.homeCatSlider .swiper-button-prev:hover::after,.homeCatSlider .swiper-button-next:hover::after{
+.homeCatSlider .swiper-button-prev:hover .swiper-navigation-icon,.homeCatSlider .swiper-button-next:hover .swiper-navigation-icon{
     color: #fff !important;
 }
 
@@ -289,23 +293,20 @@ footer form input::placeholder{
 .zoomProductSliderThumbs .swiper-button-prev{
     top: 20px !important;
     left: 0 !important;
+    margin: -22px 0 0 !important;
     width: 100% !important;
     height: 30px !important;
     border-radius: 0px !important;
 }
-.zoomProductSliderThumbs .swiper-button-prev:after{
-    transform: rotate(90deg);
-}
 .zoomProductSliderThumbs .swiper-button-next{
     bottom: 0px !important;
+    left: 0 !important;
+    margin: 0 !important;
     right: inherit !important;
     top: inherit !important;
     width: 100% !important;
     height: 30px !important;
     border-radius: 0px !important;
-}
-.zoomProductSliderThumbs .swiper-button-next:after{
-    transform: rotate(90deg);
 }
 
 .productContent .actions button{
@@ -435,8 +436,8 @@ button .MuiCircularProgress-root{
         height: 30px !important;
         min-width: 30px !important;
     }
-    .swiper-button-prev:after, .swiper-button-next:after {
-        font-size: 14px !important;
+    .swiper-button-prev .swiper-navigation-icon, .swiper-button-next .swiper-navigation-icon {
+        height: 14px;
     }
 
     /* Product zoom thumbs: horizontal strip on mobile */

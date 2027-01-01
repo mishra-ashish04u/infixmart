@@ -1,32 +1,14 @@
-import withPWAInit from "next-pwa";
+import withSerwistInit from "@serwist/next";
 
-const withPWA = withPWAInit({
-  dest: "public",
+// Caching rules live in lib/client/sw.js.
+const withSerwist = withSerwistInit({
+  swSrc: "lib/client/sw.js",
+  swDest: "public/sw.js",
   disable: process.env.NODE_ENV === "development",
-  register: true,
-  skipWaiting: true,
-  runtimeCaching: [
-    {
-      urlPattern: /^https:\/\/fonts\.(gstatic|googleapis)\.com\/.*/i,
-      handler: "CacheFirst",
-      options: { cacheName: "google-fonts", expiration: { maxEntries: 10, maxAgeSeconds: 60 * 60 * 24 * 365 } },
-    },
-    {
-      urlPattern: /\/api\/product($|\?)/,
-      handler: "NetworkFirst",
-      options: { cacheName: "api-products", expiration: { maxEntries: 50, maxAgeSeconds: 60 * 5 } },
-    },
-    {
-      urlPattern: /\/uploads\/.*/i,
-      handler: "CacheFirst",
-      options: { cacheName: "uploads", expiration: { maxEntries: 200, maxAgeSeconds: 60 * 60 * 24 * 7 } },
-    },
-    {
-      urlPattern: /\/_next\/static\/.*/i,
-      handler: "CacheFirst",
-      options: { cacheName: "next-static", expiration: { maxEntries: 100, maxAgeSeconds: 60 * 60 * 24 * 365 } },
-    },
-  ],
+  // The worker is built but not switched on. next-pwa never registered it on
+  // App Router pages, and turning it on also starts the notification prompt
+  // in usePushNotifications, so that is a separate decision.
+  register: false,
 });
 
 const isProduction = process.env.NODE_ENV === "production";
@@ -141,4 +123,4 @@ const nextConfig = {
   poweredByHeader: false,
 };
 
-export default withPWA(nextConfig);
+export default withSerwist(nextConfig);

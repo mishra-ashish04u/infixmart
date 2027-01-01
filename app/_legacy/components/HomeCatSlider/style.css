@@ -7,10 +7,10 @@
   border-radius: 50%;
   color: #fff !important;
 }
-.catSwiper .swiper-button-next::after,
-.catSwiper .swiper-button-prev::after {
-  font-size: 11px !important;
-  font-weight: 900;
+.catSwiper .swiper-button-next .swiper-navigation-icon,
+.catSwiper .swiper-button-prev .swiper-navigation-icon {
+  height: 11px;
+  color: inherit;
 }
 .catSwiper .swiper-button-disabled {
   opacity: 0.3 !important;
